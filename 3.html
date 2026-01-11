@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>لعبة التقاط التفاح</title>
+<style>
+body{
+  margin:0;
+  font-family:Tahoma;
+  text-align:center;
+  background:#87ceeb;
+}
+#game{
+  position:relative;
+  width:400px;
+  height:500px;
+  margin:20px auto;
+  overflow:hidden;
+  border:4px solid #333;
+  border-radius:10px;
+  background-image: url('https://i.ibb.co/q5P2P9v/grass.png'); /* خلفية العشب */
+  background-size: cover;
+}
+#player{
+  position:absolute;
+  bottom:10px;
+  width:60px;
+  height:20px;
+  background:#654321;
+  border-radius:5px;
+  left:170px;
+}
+.apple{
+  position:absolute;
+  width:30px;
+  height:30px;
+  background:red;
+  border-radius:50%;
+}
+.tree{
+  position:absolute;
+  width:60px;
+  height:100px;
+  background:green;
+  bottom:10px;
+  border-radius:10px;
+}
+#overlay{
+  position:absolute;
+  inset:0;
+  background:rgba(0,0,0,0.7);
+  display:none;
+  align-items:center;
+  justify-content:center;
+}
+#box{
+  background:#fff;
+  color:#000;
+  padding:20px;
+  border-radius:10px;
+  width:80%;
+}
+#box button{
+  margin:10px;
+  padding:10px 20px;
+  font-size:16px;
+}
+</style>
+</head>
+<body>
+
+<h2 id="score">🍎 النقاط: 0</h2>
+
+<div id="game">
+  <div class="tree" style="left:20px;"></div>
+  <div class="tree" style="left:320px;"></div>
+  <div id="player"></div>
+  <div id="overlay">
+    <div id="box">
+      <h2>❌ أنت خسرت</h2>
+      <p>هل تريد إعادة اللعبة؟</p>
+      <button onclick="restartGame()">نعم</button>
+      <button onclick="stopGame()">لا</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const game = document.getElementById('game');
+const player = document.getElementById('player');
+const scoreText = document.getElementById('score');
+const overlay = document.getElementById('overlay');
+
+let score = 0;
+let playerX = 170;
+let speed = 4;
+let gameOver = false;
+
+function movePlayer(e){
+  if(gameOver) return;
+  if(e.key === 'ArrowRight' && playerX < 340) playerX += 40;
+  if(e.key === 'ArrowLeft' && playerX > 0) playerX -= 40;
+  player.style.left = playerX + 'px';
+}
+
+document.addEventListener('keydown', movePlayer);
+
+function createApple(){
+  if(gameOver) return;
+
+  const apple = document.createElement('div');
+  apple.className = 'apple';
+  apple.style.left = Math.random() * 370 + 'px';
+  apple.style.top = '0px';
+  game.appendChild(apple);
+
+  const fall = setInterval(function(){
+    let top = parseInt(apple.style.top);
+    apple.style.top = (top + speed) + 'px';
+
+    if(top > 450 &&
+       parseInt(apple.style.left) > playerX - 20 &&
+       parseInt(apple.style.left) < playerX + 60){
+      score++;
+      scoreText.textContent = '🍎 النقاط: ' + score;
+      apple.remove();
+      clearInterval(fall);
+    }
+
+    if(top > 500 && !gameOver){
+      gameOver = true;
+      clearInterval(fall);
+      apple.remove();
+      document.querySelectorAll('.apple').forEach(a => a.remove());
+      overlay.style.display = 'flex';
+    }
+  },20);
+}
+
+function restartGame(){
+  overlay.style.display = 'none';
+  score = 0;
+  scoreText.textContent = '🍎 النقاط: 0';
+  playerX = 170;
+  player.style.left = playerX + 'px';
+  gameOver = false;
+}
+
+function stopGame(){
+  overlay.querySelector('#box').innerHTML = '<h2>تم إيقاف اللعبة</h2>';
+}
+
+setInterval(createApple, 1200);
+</script>
+
+</body>
+</html>

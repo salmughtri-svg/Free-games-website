@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"> 
+<head>
+  <meta charset="UTF-8" />
+  <title>لعبة السلم و الحية</title>
+  <style>
+    body {font-family: Tahoma, Arial; background: linear-gradient(135deg,#1e3c72,#2a5298); color:#fff; text-align:center; margin:0;}
+    h1 {margin:20px 0;}
+    #game {display:flex; justify-content:center; gap:30px; padding:20px;}
+    canvas {background:#f4f4f4; border-radius:12px; box-shadow:0 10px 25px rgba(0,0,0,.4)}
+    .panel {width:260px; background:rgba(0,0,0,.3); padding:15px; border-radius:16px}
+    button {padding:10px 16px; margin:6px; border:none; border-radius:10px; cursor:pointer; font-size:15px}
+    button:hover {opacity:.85}
+    .primary {background:#ff9800; color:#000}
+    .dice {width:80px; height:80px; margin:15px auto; background:#fff; color:#000; font-size:40px; display:flex; align-items:center; justify-content:center; border-radius:16px}
+    .roll {animation: roll .6s}
+    @keyframes roll {0%{transform:rotate(0)}50%{transform:rotate(180deg)}100%{transform:rotate(360deg)}}
+  </style>
+</head>
+<body>
+<h1>🐍🪜 لعبة السلم و الحية</h1>
+
+<!-- شاشة البداية -->
+<div id="startScreen" class="panel" style="margin:30px auto; max-width:300px;">
+  <h2>اختر طور اللعبة</h2>
+  <button class="primary" onclick="setMode('pvp')">🎮 1 ضد 1</button><br>
+  <button class="primary" onclick="setMode('cpu')">🤖 ضد الكمبيوتر</button>
+</div>
+
+<div id="game" style="display:none;">
+  <canvas id="board" width="400" height="400"></canvas>
+  <div class="panel">
+    <h3>اختر الطور</h3>
+    <button class="primary" onclick="setMode('pvp')">1 ضد 1</button>
+    <button class="primary" onclick="setMode('cpu')">ضد الكمبيوتر</button>
+    <p id="modeText"></p>
+    <div class="dice" id="dice">🎲</div>
+    <button onclick="rollDice()">ارمِ النرد</button>
+    <p id="turn"></p>
+  </div>
+</div>
+<script>
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const cell = 40;
+let mode = null;
+let current = 0;
+let players = [1, 1];
+let playerNames = ['اللاعب الأول','اللاعب الثاني'];
+let gameOver = false;
+
+const snakes = {17:7, 54:34, 62:19, 64:60, 87:24, 93:73, 95:75, 99:78};
+const ladders = {3:22, 5:8, 11:26, 20:29, 27:56, 36:44, 51:67, 71:92};
+
+function setMode(m){
+  mode = m;
+  players = [1,1];
+  gameOver = false;
+
+  // إخفاء شاشة البداية وإظهار اللعبة
+  document.getElementById('startScreen').style.display = 'none';
+  document.getElementById('game').style.display = 'flex';
+
+  playerNames[0] = prompt('ادخل اسم اللاعب الأول','اللاعب الأول') || 'اللاعب الأول';
+  playerNames[1] = m==='pvp'
+    ? (prompt('ادخل اسم اللاعب الثاني','اللاعب الثاني') || 'اللاعب الثاني')
+    : 'الكمبيوتر';
+
+  current = 0;
+  draw();
+  document.getElementById('modeText').innerText = m === 'pvp' ? 'طور لاعب ضد لاعب' : 'طور ضد الكمبيوتر';
+  updateTurn();
+}
+
+function draw(){
+  ctx.clearRect(0,0,400,400);
+  ctx.font = 'bold 14px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  for(let i=0;i<100;i++){
+    const row = Math.floor(i/10);
+    const col = row%2===0 ? i%10 : 9-(i%10);
+    const x = col*cell;
+    const y = 360-row*cell;
+    ctx.strokeStyle='#333';
+    ctx.strokeRect(x,y,cell,cell);
+    ctx.fillStyle='#000';
+    ctx.fillText(i+1,x+cell/2,y+cell/2);
+  }
+  drawLadders();
+  drawSnakes();
+  drawPieces();
+}
+
+function getCellCenter(num){
+  const pos=num-1;
+  const row=Math.floor(pos/10);
+  const col=row%2===0?pos%10:9-(pos%10);
+  return {x:col*cell+cell/2,y:360-row*cell+cell/2};
+}
+
+function drawLadders(){
+  ctx.lineWidth=6;
+  for(const s in ladders){
+    const a=getCellCenter(+s);
+    const b=getCellCenter(ladders[s]);
+    ctx.strokeStyle='#2ecc71';
+    ctx.beginPath();ctx.moveTo(a.x-6,a.y);ctx.lineTo(b.x-6,b.y);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(a.x+6,a.y);ctx.lineTo(b.x+6,b.y);ctx.stroke();
+    for(let i=0;i<=6;i++){
+      const t=i/6;
+      ctx.beginPath();
+      ctx.moveTo(a.x-6+(b.x-a.x)*t,a.y+(b.y-a.y)*t);
+      ctx.lineTo(a.x+6+(b.x-a.x)*t,a.y+(b.y-a.y)*t);
+      ctx.stroke();
+    }
+  }
+  ctx.lineWidth=1;
+}
+
+function drawSnakes(){
+  ctx.lineWidth=6;
+  for(const s in snakes){
+    const a=getCellCenter(+s);
+    const b=getCellCenter(snakes[s]);
+    ctx.strokeStyle='#8e44ad';
+    ctx.beginPath();ctx.moveTo(a.x,a.y);
+    for(let i=1;i<=12;i++){
+      const t=i/12;
+      ctx.lineTo(a.x+(b.x-a.x)*t+Math.sin(t*6*Math.PI)*6,a.y+(b.y-a.y)*t);
+    }
+    ctx.stroke();
+    ctx.fillStyle='#c0392b';
+    ctx.beginPath();ctx.arc(a.x,a.y,8,0,Math.PI*2);ctx.fill();
+  }
+  ctx.lineWidth=1;
+}
+
+function drawPieces(){
+  players.forEach((p,i)=>{
+    const c=getCellCenter(p);
+    ctx.beginPath();ctx.arc(c.x+2,c.y+3,14,0,Math.PI*2);
+    ctx.fillStyle='rgba(0,0,0,.3)';ctx.fill();
+    const g=ctx.createRadialGradient(c.x-4,c.y-4,4,c.x,c.y,14);
+    g.addColorStop(0,'#fff');
+    g.addColorStop(1,i===0?'#e74c3c':'#3498db');
+    ctx.fillStyle=g;
+    ctx.beginPath();ctx.arc(c.x,c.y,14,0,Math.PI*2);
+    ctx.fill();
+  });
+}
+
+function rollDice(){
+  if(!mode || gameOver) return;
+  const dice = document.getElementById('dice');
+  let ticks = 0;
+  dice.classList.add('roll');
+
+  // صوت تيك باستخدام Web Audio
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const audioCtx = new AudioCtx();
+
+  function tickSound(){
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = 800;
+    gain.gain.value = 0.05;
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.05);
+  }
+
+  const interval = setInterval(() => {
+    ticks++;
+    const temp = Math.floor(Math.random()*6)+1;
+    dice.innerText = temp;
+    tickSound();
+
+    if(ticks >= 12){
+      clearInterval(interval);
+      dice.classList.remove('roll');
+      const final = Math.floor(Math.random()*6)+1;
+      dice.innerText = final;
+      move(final);
+    }
+  }, 120); // بطيء شوي (تيك تيك)
+}
+
+function animateMove(from,to,cb){
+  const a = getCellCenter(from);
+  const b = getCellCenter(to);
+  let t = 0;
+
+  function step(){
+    t += 0.02; // حركة أبطأ
+    draw();
+    ctx.beginPath();
+    ctx.arc(
+      a.x + (b.x - a.x) * t,
+      a.y + (b.y - a.y) * t,
+      14,
+      0,
+      Math.PI * 2
+    );
+    ctx.fillStyle = current === 0 ? 'red' : 'blue';
+    ctx.fill();
+
+    if(t < 1){
+      requestAnimationFrame(step);
+    } else if(cb){
+      cb();
+    }
+  }
+  step();
+}
+
+function move(n){
+  if(gameOver) return;
+  let p = players[current] + n;
+  if(p > 100) p = players[current];
+  let f = p;
+  if(ladders[p]) f = ladders[p];
+  else if(snakes[p]) f = snakes[p];
+
+  animateMove(players[current], f, () => {
+    players[current] = f;
+    draw();
+
+    if(f === 100){
+      gameOver = true;
+      setTimeout(()=>{
+        alert('🏆 الفائز هو: ' + playerNames[current]);
+        updateTurn();
+      },300);
+      return;
+    }
+
+    current = 1 - current;
+    updateTurn();
+    if(mode === 'cpu' && current === 1){
+      setTimeout(rollDice, 800);
+    }
+  });
+}
+
+function updateTurn(){
+  if(gameOver){
+    document.getElementById('turn').innerText = 'انتهت اللعبة';
+    return;
+  }
+  document.getElementById('turn').innerText = 'الدور: ' + playerNames[current];
+}
+
+// Tests
+console.assert(typeof setMode === 'function','setMode غير معرفة');
+console.assert(ladders[36] === 44,'السلم 36→44 خطأ');
+console.assert(snakes[99] === 78,'الحية 99→78 خطأ');
+
+// init
+draw();
+</script>
+</body>
+</html>
+

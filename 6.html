@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>لعبة 100 مستوى متقدمة</title>
+<style>
+body{
+  font-family:Tahoma;
+  background:linear-gradient(135deg,#1e3c72,#2a5298);
+  color:white;
+  text-align:center;
+  padding-top:30px;
+  transition: background 0.5s;
+}
+.box{
+  background:rgba(0,0,0,0.35);
+  padding:25px;
+  border-radius:20px;
+  width:420px;
+  margin:auto;
+  box-shadow:0 0 20px rgba(0,0,0,0.5);
+}
+input,button{
+  padding:12px;
+  font-size:16px;
+  margin:5px;
+  border-radius:10px;
+  border:none;
+}
+button{
+  background:#00c853;
+  color:white;
+  cursor:pointer;
+  transition: transform 0.2s;
+}
+button:hover{transform:scale(1.05);}
+#hearts,#tries,#timer,#stars{font-size:18px;margin:5px}
+.shop button{background:#ff9800;transition:0.2s}
+.shop button:hover{transform:scale(1.05);}
+#msg{font-size:18px;min-height:24px;}
+.heart-anim{animation:pulse 0.5s;}
+@keyframes pulse{
+  0%{transform:scale(1);}
+  50%{transform:scale(1.5);}
+  100%{transform:scale(1);}
+}
+</style>
+</head>
+<body>
+
+<div class="box">
+<h2>🎮 لعبة 100 مستوى متقدمة</h2>
+<h3 id="level">المستوى: 1</h3>
+<div id="stars">⭐⭐⭐⭐⭐</div>
+<div id="hearts">❤️❤️❤️❤️❤️</div>
+<div id="tries">🎯 التخمينات: 10</div>
+<div id="timer">⏱️ 30</div>
+<p id="range"></p>
+<input type="number" id="guess">
+<br>
+<button onclick="check()">تحقق</button>
+<p id="msg"></p>
+
+<div class="shop">
+<h4>🛒 المتجر</h4>
+<button onclick="buyHeart()">❤️ +1 قلب (⭐5)</button>
+<button onclick="buyTime()">⏱️ +5 ثواني (⭐5)</button>
+<p>⭐ مجموع النجوم: <span id="totalStars">0</span></p>
+</div>
+</div>
+
+<audio id="soundCorrect" src="https://www.soundjay.com/buttons/sounds/button-4.mp3"></audio>
+<audio id="soundWrong" src="https://www.soundjay.com/buttons/sounds/button-10.mp3"></audio>
+
+<script>
+let level=1,maxLevel=100,hearts=5,tries=10,time=30;
+let minRange=1,maxRange=10,secret=0;
+let totalStars=0,starsPerLevel=5;
+let timer;
+
+/* 🗣️ نطق */
+function speak(text){
+  speechSynthesis.cancel();
+  let s=new SpeechSynthesisUtterance(text);
+  s.lang="ar-SA";
+  speechSynthesis.speak(s);
+}
+
+/* بدء المستوى */
+function startLevel(){
+  hearts=5; tries=10; time=30;
+  minRange=(level-1)*5+1;
+  maxRange=minRange+9;
+  secret=Math.floor(Math.random()*(maxRange-minRange+1))+minRange;
+
+  document.getElementById("level").innerHTML="المستوى: "+level;
+  document.getElementById("hearts").innerHTML="❤️".repeat(hearts);
+  document.getElementById("tries").innerHTML="🎯 التخمينات: "+tries;
+  document.getElementById("timer").innerHTML="⏱️ "+time;
+  document.getElementById("range").innerHTML="خمن رقم من "+minRange+" إلى "+maxRange;
+  document.getElementById("msg").innerHTML="";
+  document.getElementById("guess").value=minRange;
+
+  clearInterval(timer);
+  timer=setInterval(()=>{
+    time--;
+    document.getElementById("timer").innerHTML="⏱️ "+time;
+    if(time<=0) lose();
+  },1000);
+}
+
+/* التحقق من الرقم */
+function check(){
+  let g=Number(document.getElementById("guess").value);
+  if(g===secret){
+    document.getElementById("soundCorrect").play();
+    document.body.style.background="linear-gradient(135deg,#28a745,#45e580)";
+    setTimeout(()=>{document.body.style.background="linear-gradient(135deg,#1e3c72,#2a5298)";},500);
+    speak("إجابة صحيحة");
+    clearInterval(timer);
+    totalStars+=starsPerLevel;
+    document.getElementById("totalStars").innerHTML=totalStars;
+    level++; startLevel();
+  }else{
+    document.getElementById("soundWrong").play();
+    hearts--; tries--;
+    let heartEl=document.getElementById("hearts");
+    heartEl.classList.add("heart-anim");
+    setTimeout(()=>heartEl.classList.remove("heart-anim"),500);
+
+    if(g>secret){speak("الرقم أصغر"); document.getElementById("msg").innerHTML="⬇️ الرقم أصغر";}
+    else{ speak("الرقم أكبر"); document.getElementById("msg").innerHTML="⬆️ الرقم أكبر";}
+
+    document.getElementById("hearts").innerHTML="❤️".repeat(hearts);
+    document.getElementById("tries").innerHTML="🎯 التخمينات: "+tries;
+
+    if(hearts<=0 || tries<=0) lose();
+  }
+}
+
+/* خسارة → نفس المستوى */
+function lose(){
+  clearInterval(timer);
+  speak("خسرت");
+  document.getElementById("msg").innerHTML="❌ خسرت، أعد نفس المستوى";
+  setTimeout(startLevel,1500);
+}
+
+/* متجر */
+function buyHeart(){if(totalStars>=5){totalStars-=5;hearts++;document.getElementById("hearts").innerHTML="❤️".repeat(hearts);document.getElementById("totalStars").innerHTML=totalStars;}}
+function buyTime(){if(totalStars>=5){totalStars-=5;time+=5;document.getElementById("timer").innerHTML="⏱️ "+time;document.getElementById("totalStars").innerHTML=totalStars;}}
+
+/* تحكم بالكيبورد */
+document.addEventListener("keydown",e=>{
+  let g=document.getElementById("guess");
+  if(e.key==="Enter") check();
+  if(e.key==="ArrowUp") g.value++;
+  if(e.key==="ArrowDown") g.value=Math.max(minRange,g.value-1);
+});
+
+/* بدء المستوى الأول */
+startLevel();
+</script>
+
+</body>
+</html>
+
